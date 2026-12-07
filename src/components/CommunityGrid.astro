@@ -1886,8 +1886,7 @@ const searchIndex: SearchIndex = {
   /* ── THE PAGES (2026-10-15) ────────────────────────────────
      One member a screen (documentation/20261015-portfolio-pages-view.md).
      The frame is the viewport minus the header row the card sits under and
-     the bar's band at the bottom; each cell is a snap stop of the page's
-     own scroller (.page-wrap[data-snap], global.css). The card inside is in
+     the bar's band at the bottom. The card inside is in
      flow and fills the frame — the spread kept it absolute and GSAP-scaled,
      which the rule above still says for the wall's tiles. */
   .cgrid[data-pattern="pages"] {
@@ -1915,8 +1914,6 @@ const searchIndex: SearchIndex = {
     box-sizing: border-box;
     min-height: var(--cpage-h);
     padding-bottom: calc(var(--cpage-chrome-b) + var(--cpage-lift));
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
     container-type: inline-size;
   }
   :global(.cgrid[data-pattern="pages"] > .cgrid__cell > .ccard) {
@@ -1976,16 +1973,6 @@ const searchIndex: SearchIndex = {
     :global(.cgrid[data-pattern="pages"] > .cgrid__cell > .ccard .ccard__head) {
       padding-right: 4.5rem;
     }
-  }
-  /* THE PICTURE'S SWIPE IS THE CAROUSEL'S (2026-10-16, Josh: "the vertical
-     scroll is so sensitive that it is hard to swipe the gallery cards"):
-     with both axes the browser's, a sideways swipe a few degrees off level
-     locked onto the page and, under mandatory snap, jumped a whole member.
-     On the picture the browser now pans only sideways, so every swipe that
-     is not clearly vertical pages the works; a clearly vertical one is
-     turned into one card by pagesPager.ts. */
-  :global(.cgrid[data-pattern="pages"] .ccard__frame) {
-    touch-action: pan-x pinch-zoom;
   }
   @media (--bp-mobile) {
     /* A STABLE HEIGHT ON A PHONE (2026-10-15, Josh: "without this part
@@ -2049,8 +2036,7 @@ const searchIndex: SearchIndex = {
          sized for the toolbar SHOWN (svh) and set half the toolbar's height
          lower, so it sits midway whether the bar is up or collapsed. A fixed
          offset, never re-measured — following the toolbar live was tried
-         twice and was not smooth (reverted). `top`, not a transform: the
-         card's transform is the cpage-out exit. */
+         twice and was not smooth (reverted). */
       position: relative;
       top: calc((100lvh - 100svh) / 2);
     }
@@ -2094,159 +2080,16 @@ const searchIndex: SearchIndex = {
       overflow: hidden;
     }
   }
-  /* What follows the last card must be reachable under mandatory snap. The
-     stop is the footer's sentinel, the flow's last box (2026-10-31, Josh: "on
-     portfolio it does not appear"): the sign-up box's end stopped 65px short
-     of it, so on a desktop, where the footer is fixed, the reveal never
-     fired. Everything above the sentinel is in view at that stop. Its
-     margin is .page-wrap's bottom padding (Layout.astro), so the stop
-     is the scroll's very end: aligned on the sentinel itself it landed a
-     subpixel short of the edge and the observer still said no. */
-  :global(.page-wrap:has(#member-grid[data-pattern="pages"]:not([hidden])) > .footer-sentinel) {
-    scroll-snap-align: end;
-    scroll-margin-bottom: var(--page-wrap-pad-bottom, 80px);
-  }
-
-  /* ── THE FLOURISH (2026-10-15, Josh: entry 2 + exit 1 of the brainstorm)
-     The card leaving shrinks and dims, linked to the scroll. (Its arrival
-     was scroll-linked too until the timed ENTRANCE below replaced it.) View timelines against .page-wrap (the nearest
-     scrollport); the CELL — the snap stop — is never transformed, so the
-     snap geometry is layout's alone. LONGHANDS ONLY: the minifier folds a
-     following animation-timeline INTO an `animation` shorthand, which no
-     browser accepts, so the whole animation silently drops (memory note
-     minifier-folds-animation-timeline; checked in the built CSS). A browser without view() gets the plain
-     snap, which is the complete experience; reduced motion gets it too.
-     Amounts are the brainstorm demo's — tunable. The body's own crossing
-     is the timeline for the picture: on a desktop it is the card's height,
-     on a phone 60% of it, so the picture finishes arriving a little sooner
-     there, which reads fine. */
+  /* Reveal the entire card together once its first picture is ready. */
   @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      :global(.cgrid[data-pattern="pages"] .ccard) {
-        animation-name: cpage-out;
-        animation-timing-function: linear;
-        animation-fill-mode: both;
-        animation-timeline: view();
-        animation-range: exit 0% exit 100%;
-        transform-origin: 50% 50%;
-      }
-    }
-  }
-
-  /* ── THE ENTRANCE (2026-10-15, Josh: "a smooth animation where it moves in
-     satisfyingly. motion design style") ─────────────────────────────────
-     Timed, not scroll-linked: pagesEntrance.ts puts .is-in on a cell once it
-     is over half in view, and takes it off once it has fully left. The
-     starting state applies only under [data-motion] (set before the first
-     paint by the deal, never under reduced motion), and the transitions live
-     on the .is-in state alone, so leaving resets instantly, off screen.
-     One curve for everything — a long expo-out, fast off the mark and a
-     slow, soft landing — and a stagger: picture, then the name and role word
-     by word (so longer words take longer), then the count and the links.
-     Not while <html> carries data-arrive-hold (Layout.astro holds an arriving
-     page invisible until it is ready): a card counted as in view behind the
-     hold would otherwise play its entrance unseen, or half of it. */
-  @media (prefers-reduced-motion: no-preference) {
-    .cgrid[data-pattern="pages"][data-motion] {
-      --cpage-ease: cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    /* The WHOLE picture fades in and grows to its size — the site's picture
-       entrance, --pic-in-* in global.css (2026-10-23, Josh: "the zoom in was
-       nicer. but make it so that it is not the frame only but the whole
-       image that animates"; a pixel reveal and a blur fade were tried that
-       day and dropped). Until then the 9% inset clipped the picture while it
-       zoomed inside. The scale is on the <img>, never the frame or track:
-       the box that takes the carousel's swipe is full size from the start,
-       so a sideways swipe on an arriving card pans the works instead of
-       missing a shrunken frame and scrolling the page. Until .is-in the
-       frame is not there at all (2026-10-15, Josh: "the next portfolio
-       element should either be super faded in on the bottom edge always or
-       never"): NEVER — a card that is not the one on screen shows nothing,
-       so no edge of the next one ever peeks in at the bottom. */
-    :global(.cgrid[data-pattern="pages"][data-motion] .cgrid__cell .ccard__frame) {
+    :global(.cgrid[data-pattern="pages"][data-motion] .cgrid__cell .ccard) {
       opacity: 0;
+      translate: 0 0.65rem;
     }
-    :global(.cgrid[data-pattern="pages"][data-motion] .cgrid__cell .ccard__img) {
-      opacity: 0;
-      transform: var(--pic-in-from);
-    }
-    /* The name and the role rise word by word, each word out of its own
-       mask (pagesEntrance.ts splits them and stamps each word's --d). Until
-       the split has happened the words are held invisible, so the plain
-       text never shows and then vanishes. */
-    :global(.cgrid[data-pattern="pages"][data-motion] .cgrid__cell:not([data-words]) .ccard__name-link),
-    :global(.cgrid[data-pattern="pages"][data-motion] .cgrid__cell:not([data-words]) .ccard__role) {
-      opacity: 0;
-    }
-    :global(.cgrid[data-pattern="pages"][data-motion] .cw) {
-      display: inline-block;
-      overflow: clip;
-      overflow-clip-margin: 2px;
-      /* Room for descenders inside the mask, given back to the line. */
-      padding-bottom: 0.12em;
-      margin-bottom: -0.12em;
-      vertical-align: top;
-    }
-    :global(.cgrid[data-pattern="pages"][data-motion] .cw__i) {
-      display: inline-block;
-      transform: translateY(105%);
-    }
-    /* The count and PROFILE drift up into place. (.ccard__more since
-       2026-10-19, Josh: "animate the profile button as well" — the rule
-       named the panel the links lived in, gone with them, so PROFILE stood
-       there plainly from the first frame.) */
-    :global(.cgrid[data-pattern="pages"][data-motion] .cgrid__cell .ccard__foot),
-    :global(.cgrid[data-pattern="pages"][data-motion] .cgrid__cell .ccard__more) {
-      opacity: 0;
-      translate: 0 0.6rem;
-    }
-
-    :global(:root:not([data-arrive-hold]) .cgrid[data-pattern="pages"][data-motion] .cgrid__cell.is-in .ccard__frame) {
+    :global(:root:not([data-arrive-hold]) .cgrid[data-pattern="pages"][data-motion] .cgrid__cell.is-in .ccard) {
       opacity: 1;
-      transition: opacity 0.3s var(--cpage-ease);
-    }
-    :global(:root:not([data-arrive-hold]) .cgrid[data-pattern="pages"][data-motion] .cgrid__cell.is-in .ccard__img) {
-      opacity: 1;
-      transform: none;
-      transition:
-        opacity var(--pic-in-fade),
-        transform var(--pic-in-zoom);
-    }
-    :global(:root:not([data-arrive-hold]) .cgrid[data-pattern="pages"][data-motion] .cgrid__cell.is-in .cw__i) {
-      transform: none;
-      transition: transform 0.85s var(--cpage-ease) var(--d, 0.2s);
-    }
-    :global(:root:not([data-arrive-hold]) .cgrid[data-pattern="pages"][data-motion] .cgrid__cell.is-in .ccard__foot) {
-      opacity: 1;
-      translate: 0 0;
-      transition:
-        opacity 0.7s var(--cpage-ease) var(--t-rest, 0.48s),
-        translate 0.9s var(--cpage-ease) var(--t-rest, 0.48s);
-    }
-    :global(:root:not([data-arrive-hold]) .cgrid[data-pattern="pages"][data-motion] .cgrid__cell.is-in .ccard__more) {
-      opacity: 1;
-      translate: 0 0;
-      transition:
-        opacity 0.7s var(--cpage-ease) calc(var(--t-rest, 0.48s) + 0.08s),
-        translate 0.9s var(--cpage-ease) calc(var(--t-rest, 0.48s) + 0.08s);
-    }
-    /* On a desktop the count comes in last, after the words. */
-    @media (--bp-desktop) {
-      :global(:root:not([data-arrive-hold]) .cgrid[data-pattern="pages"][data-motion] .cgrid__cell.is-in .ccard__foot) {
-        transition:
-          opacity 0.7s var(--cpage-ease) calc(var(--t-rest, 0.48s) + 0.16s),
-          translate 0.9s var(--cpage-ease) calc(var(--t-rest, 0.48s) + 0.16s);
-      }
-    }
-  }
-  @keyframes cpage-out {
-    0% {
-      transform: none;
-      opacity: 1;
-    }
-    100% {
-      transform: scale(0.96);
-      opacity: 0.35;
+      translate: none;
+      transition: opacity 0.6s ease-out, translate 1s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
   }
 
