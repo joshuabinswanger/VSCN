@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadTs } from "../helpers/load-ts.mjs";
 
-const { nextStop, swipeStep, freshSwipe, nearestStop } = loadTs(
+const { nextStop, nearestStop } = loadTs(
   "src/lib/pagesPager.ts",
   { "./pagesEntrance.ts": { enterNow() {} } },
   { document: { addEventListener() {} }, window: {} },
@@ -11,7 +11,7 @@ const { nextStop, swipeStep, freshSwipe, nearestStop } = loadTs(
 const stops = [0, 844, 1688];
 const end = 1900;
 
-test("a step down lands on the next card, however small the gesture", () => {
+test("keyboard paging down lands on the next card", () => {
   assert.equal(nextStop(stops, 0, 1, end), 844);
   assert.equal(nextStop(stops, 120, 1, end), 844);
   assert.equal(nextStop(stops, 844, 1, end), 1688);
@@ -43,17 +43,58 @@ test("the showing card is the stop nearest the scroll offset", () => {
   assert.equal(nearestStop([], 10), 0);
 });
 
-test("a swipe on the picture steps only when it is clearly vertical", () => {
-  assert.equal(swipeStep(0, -120), 1); // finger up: next card
-  assert.equal(swipeStep(10, 90), -1);
-  assert.equal(swipeStep(80, -60), 0); // sideways-leaning: the carousel's
-  assert.equal(swipeStep(30, -45), 1); // a thumb's arcing flick still counts
-  assert.equal(swipeStep(3, -15), 0); // a tap
-});
+test("wheel deltas accumulate, ease to rest and yield to a reversed gesture", () => {
+  const wrap = {
+    scrollTop: 0, clientHeight: 800, scrollHeight: 4000,
+    scrollTo({ top }) { this.scrollTop = Math.round(top); },
+  };
+  const listeners = {};
+  let now = 0;
+  let nextFrame;
+  const { setPagesPaging } = loadTs("src/lib/pagesPager.ts", {
+    "./pagesEntrance.ts": { enterNow() {} },
+  }, {
+    document: {
+      querySelector: selector => selector === ".page-wrap" ? wrap : null,
+      addEventListener(type, handler) { listeners[type] = handler; },
+    },
+    window: { matchMedia: () => ({ matches: false }) },
+    performance: { now: () => now },
+    requestAnimationFrame(callback) { nextFrame = callback; return 1; },
+    cancelAnimationFrame() { nextFrame = undefined; },
+    getComputedStyle: () => ({ overflowY: "auto" }),
+    WheelEvent: { DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 },
+    AbortController, Element: class {},
+  });
+  setPagesPaging(true);
+  function wheel(deltaY) {
+    listeners.wheel({ deltaY, deltaX: 0, deltaMode: 0, cancelable: true, preventDefault() {} });
+  }
+  function tick(ms) {
+    now += ms;
+    const callback = nextFrame;
+    nextFrame = undefined;
+    callback(now);
+  }
 
-test("a new trackpad swipe inside a momentum tail is a new gesture", () => {
-  assert.equal(freshSwipe(60, 2, 30), true); // tail decayed to 2, finger back at 30
-  assert.equal(freshSwipe(60, 2, 4), false); // the tail's own wobble
-  assert.equal(freshSwipe(60, 40, 70), false); // still the first swipe, not decayed
-  assert.equal(freshSwipe(100, 100, 100), false); // a mouse wheel spun at one speed
+  wheel(100);
+  wheel(100);
+  tick(100);
+  const first = wrap.scrollTop;
+  tick(100);
+  assert.ok(first > 0 && wrap.scrollTop > first && wrap.scrollTop - first < first);
+  tick(1800);
+  tick(16);
+  assert.equal(wrap.scrollTop, 200);
+  assert.equal(nextFrame, undefined);
+
+  wheel(500);
+  tick(50);
+  const beforeReverse = wrap.scrollTop;
+  wheel(-40);
+  tick(50);
+  assert.ok(wrap.scrollTop < beforeReverse);
+  tick(1800);
+  tick(16);
+  assert.equal(wrap.scrollTop, beforeReverse - 40);
 });

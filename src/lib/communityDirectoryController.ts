@@ -974,7 +974,7 @@ function applyLayout(grid: HTMLElement, mode: LayoutMode, reshuffle = true) {
   // aligned-rows grid, per cell in the spread. Stamped before any early
   // return so it is always truthful about what is on screen.
   grid.dataset.pattern = mode;
-  reflectSnap(mode);
+  reflectPortfolioView(mode);
 
   // The wall measures the WINDOW; every other view sits inside the page's
   // measure. This releases main's cap for the wall alone (see global.css),
@@ -1205,27 +1205,13 @@ function applyLayout(grid: HTMLElement, mode: LayoutMode, reshuffle = true) {
   reflectFilterState(grid, mode);
 }
 
-/**
- * THE PAGE SNAPS ONLY FOR THE PAGES VIEW. .page-wrap is the site's one
- * scroll container (Layout.astro), so the snap is an attribute on it that
- * global.css reads, set here and cleared for every other view and before a
- * swap — a snapping /profile would be a trap.
- */
-function reflectSnap(mode: LayoutMode) {
-  const wrap = document.querySelector<HTMLElement>(".page-wrap");
-  if (!wrap) return;
-  if (mode === "pages") wrap.dataset.snap = "y";
-  else delete wrap.dataset.snap;
+function reflectPortfolioView(mode: LayoutMode) {
   setPagesPaging(mode === "pages");
   setPagesEntrance(mode === "pages");
   // The member rail (pagesRail.ts) reads the grid a frame later, once the
   // deal below has hidden and ordered the cells.
   setPagesRail(mode === "pages");
 }
-document.addEventListener("astro:before-swap", () => {
-  const wrap = document.querySelector<HTMLElement>(".page-wrap");
-  if (wrap) delete wrap.dataset.snap;
-});
 
 // ── BACK RETURNS TO THE MEMBER YOU LEFT (2026-10-16, Josh: "navigating back
 // from profiles to portfolio view"). Every arrival starts at the top since
