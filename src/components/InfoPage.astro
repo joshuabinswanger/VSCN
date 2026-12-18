@@ -23,19 +23,8 @@ const portfoliosHref = lang === "de" ? "/de/community" : "/community";
 // nearest stop in the direction moved; on a desktop the wheel eases
 // (smoother()).
 //
-//   1. HERO. "Visuals create knowledge." on arrival, about 70% of the
-//      window's width, centred; the next scroll brings the two sentences
-//      under it in a narrower centred column, the third smaller. The scroll
-//      cue stays while the hero is the chapter on screen.
-//   2. WORKS. One picture at a time, the artist and the project under it:
-//      a plain carousel the visitor swipes (phone) or drags (desktop). No
-//      fades on the pictures.
-//   3. ABOUT. Our mission, How we do that, What we plan: one centred column
-//      per scroll, swapped in place, its points one after the other.
-//   4. PORTFOLIOS. Three buttons, one above the other: the portfolios, the
-//      people, and joining (signed out only).
-//   5. CONTACT. The closing sentence in the middle of the last screen. One
-//      more scroll past it goes on to the portfolios.
+// Headline, network, optional carousel, mission, then a portfolio invitation.
+// Scrolling past the invitation also opens the portfolios.
 //
 // The layout of 1, 2, 3 and 4 follows Josh's boards of 2026-11-05
 // (Desktop/vscn-split/vscn-landing-story.af, 03.1-03.4; the phone follows).
@@ -89,12 +78,7 @@ const wall = await Promise.all(
     styles does, and the script switches the story off. */}
 <div class="info-page story" data-story-root data-paints-in data-story-on>
   <noscript><style>.story [data-in] { opacity: 1 !important; transform: none !important; }</style></noscript>
-  <!-- THE WAY PAST THE STORY (2026-11-07, Josh: "make it possible to skip the
-       info intro"). A quiet key in the window's corner while the story plays;
-       it steps back at the last frame, where the views pill takes over. -->
   <a href={portfoliosHref} class="story-skip">{t("info.story.skip")}<span aria-hidden="true">→</span></a>
-  <!-- Josh 11-06: a frame each for the headline; the network with
-       Browse Portfolios; the works; the mission with the way to reach us. -->
   <!-- 1. HERO: the headline alone -->
   <section class="story-ch story-ch--hero" data-story-ch="hero">
     <div class="story-frame">
@@ -165,9 +149,8 @@ const wall = await Promise.all(
     )
   }
 
-  <!-- 3. MISSION, then reach out. The last screen (Josh 11-06 dropped the
-       next steps): one scroll more goes to the portfolios. -->
-  <section class="story-ch story-ch--about story-ch--mission" data-story-ch="mission" data-onward={portfoliosHref}>
+  <!-- 3. MISSION -->
+  <section class="story-ch story-ch--about story-ch--mission" data-story-ch="mission">
     <div class="story-frame">
       <div class="info-about">
         <div class="info-col" data-col="0">
@@ -185,6 +168,14 @@ const wall = await Promise.all(
     </div>
   </section>
 
+  <section class="story-ch" data-story-ch="portfolios" data-onward={portfoliosHref}>
+    <div class="story-frame story-frame--center">
+      <h2 class="info-hero__sub info-hero__lead" data-in>{t("info.cta.invite")}</h2>
+      <a href={portfoliosHref} class="btn-outline info-cta__btn" data-in style="--d: 0.15s">
+        {t("info.cta.browse")}<span aria-hidden="true">→</span>
+      </a>
+    </div>
+  </section>
 </div>
 
 <style>
@@ -254,16 +245,13 @@ const wall = await Promise.all(
     transform: none;
   }
 
-  /* THE VIEWS PILL WAITS FOR ITS CHAPTER. Josh 11-05: the Portfolios /
-     Images / People pill appears only once the portfolios frame (Browse,
-     Find People) comes into view, and stays for the contact frame after it.
-     Without the story (no script, reduced motion) it is simply there. */
+  /* Show the view switcher on the final invitation. */
   :global(:root:has(.story) .views-pill) {
     transition:
       opacity 0.4s ease,
       visibility 0s linear 0s;
   }
-  :global(:root:has(.story[data-story-on]:not([data-current="mission"])) .views-pill) {
+  :global(:root:has(.story[data-story-on]:not([data-current="portfolios"])) .views-pill) {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -331,12 +319,11 @@ const wall = await Promise.all(
     margin: 0;
     color: var(--color-dark);
   }
-  /* THE SKIP KEY: only with the story on (a plain page needs no way past
-     itself), bottom left on a desktop (Turnstile's challenge, when it shows, takes the bottom right), on top on a phone, gone at the last frame. */
+  /* The skip link replaces the mobile header on the opening frame. */
   .story-skip {
     display: none;
   }
-  .story[data-story-on] .story-skip {
+  .story[data-story-on][data-current="hero"] .story-skip {
     position: fixed;
     left: 2rem;
     bottom: 2rem;
@@ -366,8 +353,6 @@ const wall = await Promise.all(
       white-space: nowrap;
     }
   }
-  /* The header steps aside on a phone while the key is up, and comes back
-     with the last frame, where the key goes and the views pill arrives. */
   @media (--bp-mobile) {
     :global(:root:has(.story) .brand-ticker),
     :global(:root:has(.story) nav[data-astro-transition-persist="navbar"]) {
@@ -375,8 +360,8 @@ const wall = await Promise.all(
         opacity 0.4s ease,
         visibility 0s linear 0s;
     }
-    :global(:root:has(.story[data-story-on]:not([data-current="mission"])) .brand-ticker),
-    :global(:root:has(.story[data-story-on]:not([data-current="mission"])) nav[data-astro-transition-persist="navbar"]) {
+    :global(:root:has(.story[data-story-on][data-current="hero"]) .brand-ticker),
+    :global(:root:has(.story[data-story-on][data-current="hero"]) nav[data-astro-transition-persist="navbar"]) {
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
@@ -389,15 +374,6 @@ const wall = await Promise.all(
   .story[data-story-on] .story-skip:focus-visible {
     color: var(--color-dark);
   }
-  .story[data-story-on][data-current="mission"] .story-skip {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition:
-      opacity 0.25s ease,
-      visibility 0s linear 0.25s;
-  }
-
   /* THE CUE: a word and a line that grows down, at the foot of the hero
      (while the hero is the chapter on screen) and of the last screen (the
      way on to the portfolios). Only with the story on. */
@@ -555,6 +531,9 @@ const wall = await Promise.all(
 
   /* ── THE WAYS IN: a row of buttons (Browse Portfolios under the network,
      Reach out under the mission). */
+  .story-frame--center > .info-cta__btn {
+    flex: none;
+  }
   .info-cta__row {
     display: flex;
     flex-wrap: wrap;
@@ -1445,6 +1424,7 @@ const wall = await Promise.all(
       root.removeAttribute("data-story-on");
       return;
     }
+    root.dataset.current = "hero";
     const chapters = chaptersOf(root);
     const wrap = document.querySelector<HTMLElement>(".page-wrap");
     if (phone()) pager(root, chapters, signal);
