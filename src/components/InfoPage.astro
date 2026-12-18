@@ -608,8 +608,8 @@ const wall = await Promise.all(
   }
   .info-wall__slides {
     display: flex;
-    /* Align the artwork bottoms and keep the names on one baseline. */
-    align-items: flex-end;
+    /* Equal tile heights keep the names on one baseline. */
+    align-items: stretch;
     justify-content: safe center;
     margin: 0;
     padding: 0;
@@ -659,6 +659,7 @@ const wall = await Promise.all(
     -webkit-user-drag: none;
   }
   .info-wall__tile img {
+    margin-block: auto;
     display: block;
     /* As wide as its shape allows at --pic-h, never past the slide; the
        height follows from the width attributes' ratio. */
@@ -668,7 +669,7 @@ const wall = await Promise.all(
     user-select: none;
   }
   .info-wall__name {
-    margin-top: 10px;
+    margin-top: 18px;
     max-width: 100%;
     white-space: nowrap;
     overflow: hidden;
