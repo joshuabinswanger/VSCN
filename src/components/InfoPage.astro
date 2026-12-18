@@ -115,17 +115,17 @@ const wall = await Promise.all(
               )}
               <ul class="info-wall__slides" data-wall-track>
                 {wall.map((tile, i) => (
-                  <li class="info-wall__slide" data-wall-slide aria-hidden={i === 0 ? undefined : "true"} data-current={i === 0 ? "" : undefined}>
-                    <a href={tile.href} class="info-wall__tile" tabindex={i === 0 ? undefined : -1} draggable="false">
-                      <span class="info-wall__pic" style={`--ar: ${tile.width / tile.height}`}>
+                  <li class="info-wall__slide" data-wall-slide style={`--ar: ${tile.width / tile.height}`}>
+                    <a href={tile.href} class="info-wall__tile" draggable="false">
+                      <span class="info-wall__pic">
                       <img
                         src={tile.rendered.src}
                         srcset={tile.rendered.srcSet.attribute}
-                        sizes="(max-width: 767px) 92vw, 600px"
+                        sizes="(max-width: 767px) 78vw, (min-width: 1800px) 25vw, 33vw"
                         width={tile.width}
                         height={tile.height}
                         alt={tile.alt}
-                        loading={i < 2 ? "eager" : "lazy"}
+                        loading={i < 4 ? "eager" : "lazy"}
                         decoding="async"
                         draggable="false"
                       />
@@ -621,20 +621,16 @@ const wall = await Promise.all(
     opacity: 0;
   }
 
-  /* ── 2. WORKS: ONE PICTURE AT A TIME ────────────────────────────────
-     A row the visitor scrolls sideways, one slide its full width, snapped
-     to the middle. The picture keeps its own shape at one height (the
-     screen's, less the words under it), the artist and the project under
-     it. No fades: the picture is simply there (Josh 11-04). */
+  /* The gallery can extend beyond the story's text column. */
   .story-ch--works {
-    --pic-h: min(calc(var(--story-vh) - 24rem), 560px);
+    --pic-h: clamp(140px, calc(var(--story-vh) - 24rem), 560px);
   }
   .info-wall {
-    width: 100%;
+    width: min(88vw, 2600px);
   }
   .info-wall__stage {
     position: relative;
-    width: min(100%, 760px);
+    width: 100%;
     margin: 0 auto;
   }
   .info-wall__slides {
@@ -661,11 +657,28 @@ const wall = await Promise.all(
      bottom of a portrait one's height (Josh 11-05: "weirdly aligned"). */
   .info-wall__slide {
     display: flex;
-    flex: 0 0 100%;
-    justify-content: center;
-    align-items: stretch;
-    scroll-snap-align: center;
+    box-sizing: border-box;
+    flex: 0 0 calc(100% / 3);
+    min-width: 0;
+    padding-inline: clamp(10px, 1vw, 32px);
+    overflow-wrap: anywhere;
+    scroll-snap-align: start;
     scroll-snap-stop: always;
+  }
+  @media (min-width: 1800px) {
+    .info-wall__slide {
+      flex-basis: 25%;
+    }
+  }
+  .info-wall__slides {
+    justify-content: safe center;
+  }
+  .info-wall__slide[data-wrap],
+  .info-wall__arrow[hidden] {
+    display: none;
+  }
+  .info-wall__slide[data-wrap]:last-child {
+    scroll-snap-align: none;
   }
   .info-wall__tile {
     display: flex;
@@ -711,7 +724,7 @@ const wall = await Promise.all(
      edge of the stage, muted until pointed at. */
   .info-wall__arrow {
     position: absolute;
-    top: calc(var(--pic-h) / 2);
+    top: calc(50% - 1.5rem);
     z-index: 2;
     display: grid;
     place-items: center;
@@ -785,19 +798,18 @@ const wall = await Promise.all(
     }
   }
 
-  /* PHONE: the row runs edge to edge, the picture at the screen's width
-     less the gutters, and the arrows give way to the finger. */
+  /* Leave the next work in view, including when the last one is snapped. */
   @media (--bp-mobile) {
     .story-ch--works {
-      --pic-h: min(calc(var(--story-vh) - 19rem), 110vw);
+      --pic-h: clamp(130px, calc(var(--story-vh) - 19rem), 110vw);
     }
-    .info-wall__stage {
+    .info-wall {
       width: 100vw;
-      margin: 0 0 0 calc(50% - 50vw);
     }
-    .info-wall__slide {
-      box-sizing: border-box;
-      padding: 0 16px;
+    .info-wall__slides .info-wall__slide {
+      display: flex;
+      flex-basis: clamp(52%, calc(var(--pic-h) * var(--ar) + 24px), 78%);
+      padding-inline: 12px;
     }
     .info-wall__arrow {
       display: none;
@@ -823,7 +835,7 @@ const wall = await Promise.all(
 
   // ── THE CAROUSEL ──────────────────────────────────────────────────────
   // A native sideways scroll does the work (touch, trackpad, shift-wheel);
-  // the script marks the picture in the middle, lets a mouse drag the row,
+  // the script lets a mouse drag the row,
   // and pages it from the chevrons, round from the last back to the first.
   // Josh 11-05: the row turns by itself while the works frame is the one on
   // screen, one picture every AUTO_MS; a visitor moving it (finger, mouse,
@@ -850,7 +862,7 @@ const wall = await Promise.all(
     let turned = 0;
     const auto = window.setInterval(() => {
       const now = Date.now();
-      if (root.dataset.current !== "works" || document.hidden) {
+      if (root.dataset.current !== "works" || document.hidden || wall.matches(":focus-within")) {
         arrived = 0;
         return;
       }
@@ -862,40 +874,45 @@ const wall = await Promise.all(
       go(at + 1);
     }, 250);
     signal.addEventListener("abort", () => clearInterval(auto), { once: true });
-    let at = -1;
-    const nearest = () => Math.min(n - 1, Math.max(0, Math.round(track.scrollLeft / track.clientWidth)));
-    const mark = () => {
-      const k = nearest();
-      if (k === at) return;
-      at = k;
-      slides.forEach((slide, i) => {
-        const on = i === k;
-        slide.toggleAttribute("data-current", on);
-        const link = slide.querySelector("a");
-        if (on) {
-          slide.removeAttribute("aria-hidden");
-          link?.removeAttribute("tabindex");
-        } else {
-          slide.setAttribute("aria-hidden", "true");
-          link?.setAttribute("tabindex", "-1");
-        }
+    // On phones the first two works follow the last one. Once the first
+    // copy snaps into place, return to the identical start of the row.
+    const copies = slides.slice(0, 2).map((slide) => {
+      const copy = slide.cloneNode(true) as HTMLElement;
+      copy.setAttribute("data-wrap", "");
+      copy.setAttribute("aria-hidden", "true");
+      copy.querySelector("a")?.setAttribute("tabindex", "-1");
+      track.append(copy);
+      return copy;
+    });
+    const cards = [...slides, ...copies];
+    let stops: number[] = [];
+    let at = 0;
+    const nearest = (x: number) => stops.reduce((best, stop, i) =>
+      Math.abs(stop - x) < Math.abs(stops[best] - x) ? i : best, 0);
+    const go = (i: number, instant = false) => {
+      const index = (i + stops.length) % stops.length;
+      track.scrollTo({ left: stops[index], behavior: instant || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    };
+    const measure = () => {
+      const max = track.scrollWidth - track.clientWidth;
+      const origin = slides[0].getBoundingClientRect().left;
+      stops = cards.slice(0, copies[0].offsetWidth ? n + 1 : n)
+        .map((card) => card.getBoundingClientRect().left - origin)
+        .filter((x) => x <= max + 1);
+      wall.querySelectorAll<HTMLButtonElement>("button").forEach((button) => {
+        button.hidden = stops.length < 2;
       });
+      at = Math.min(at % n, stops.length - 1);
+      go(at, true);
     };
-    const go = (i: number) => {
-      track.scrollTo({ left: (((i % n) + n) % n) * track.clientWidth, behavior: "smooth" });
-    };
-    let frame = 0;
-    track.addEventListener(
-      "scroll",
-      () => {
-        if (!frame)
-          frame = requestAnimationFrame(() => {
-            frame = 0;
-            mark();
-          });
-      },
-      { passive: true, signal }
-    );
+    let idle = 0;
+    track.addEventListener("scroll", () => {
+      at = nearest(track.scrollLeft);
+      clearTimeout(idle);
+      idle = window.setTimeout(() => {
+        if (!dragging && at === n && Math.abs(track.scrollLeft - stops[n]) < 2) go(0, true);
+      }, 120);
+    }, { passive: true, signal });
     wall.querySelector("[data-wall-prev]")?.addEventListener("click", () => go(at - 1), { signal });
     wall.querySelector("[data-wall-next]")?.addEventListener("click", () => go(at + 1), { signal });
 
@@ -935,9 +952,9 @@ const wall = await Promise.all(
       if (!moved) return;
       track.removeAttribute("data-dragging");
       const dx = e.clientX - startX;
-      const from = Math.round(startLeft / track.clientWidth);
-      const to = Math.abs(dx) > track.clientWidth * 0.12 ? from - Math.sign(dx) : from;
-      track.scrollTo({ left: Math.min(n - 1, Math.max(0, to)) * track.clientWidth, behavior: "smooth" });
+      const from = nearest(startLeft);
+      const to = Math.abs(dx) > cards[from].offsetWidth * 0.12 ? from - Math.sign(dx) : from;
+      go(Math.min(stops.length - 1, Math.max(0, to)));
     };
     window.addEventListener("pointerup", drop, { signal });
     window.addEventListener("pointercancel", drop, { signal });
@@ -952,13 +969,14 @@ const wall = await Promise.all(
       },
       { capture: true, signal }
     );
-    window.addEventListener(
-      "resize",
-      () => track.scrollTo({ left: Math.max(0, at) * track.clientWidth, behavior: "instant" as ScrollBehavior }),
-      { passive: true, signal }
-    );
-    signal.addEventListener("abort", () => cancelAnimationFrame(frame), { once: true });
-    mark();
+    const observer = new ResizeObserver(measure);
+    observer.observe(track);
+    signal.addEventListener("abort", () => {
+      observer.disconnect();
+      clearTimeout(idle);
+      copies.forEach((copy) => copy.remove());
+    }, { once: true });
+    measure();
   }
 
   // (The smoother of 11-04, which eased every wheel event, gave way on
