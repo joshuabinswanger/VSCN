@@ -1200,6 +1200,17 @@ label:has(> .picker-input:focus-visible) {
   display: none;
 }
 
+/* Keep adjacent images outside the clip even at fractional snap positions. */
+[data-carousel-track] {
+  column-gap: 4px;
+}
+[data-carousel-track].is-dragging {
+  scroll-snap-type: none;
+}
+[data-carousel-track].is-dragging [data-carousel-slide] {
+  cursor: grabbing;
+}
+
 /* ── A carousel's dots, Instagram's sliding window ─────────────────────
    (2026-10-16, Josh: "model the dots after instagram (with the fading
    smaller dots) but highlight color should be black".) Built and moved by
