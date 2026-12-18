@@ -4,7 +4,6 @@ import { useTranslations } from "../i18n/utils.ts";
 import type { Lang } from "../i18n/utils.ts";
 import { fetchMemberViews } from "../lib/membersBuild.ts";
 import { workCaption, memberHref } from "../lib/links.ts";
-import { projectTitle, looseWorksProjectId } from "../lib/projects.ts";
 
 interface Props {
   lang?: Lang;
@@ -44,19 +43,14 @@ const picks = members
   .flatMap((m) => {
     const work = m.works.filter((w) => !w.hidden).sort((a, b) => b.score - a.score)[0];
     if (!work) return [];
-    // Under the name: the work's project, or its own title when it is in
-    // none (the derived "Works" project is a shelf, not a project name).
-    const project = m.projects?.find((p) => p.id === work.projectId && p.id !== looseWorksProjectId(m.id));
-    const line = (project && projectTitle(project, lang)) || workCaption(work, lang);
-    return [{ name: m.displayName, href: memberHref(lang, m.slug), project: line, work }];
+    return [{ name: m.displayName, href: memberHref(lang, m.slug), work }];
   })
   .sort((a, b) => b.work.score - a.work.score)
   .slice(0, WALL_MAX);
 const wall = await Promise.all(
-  picks.map(async ({ name, href, project, work }) => ({
+  picks.map(async ({ name, href, work }) => ({
     name,
     href,
-    project,
     width: work.width,
     height: work.height,
     alt: workCaption(work, lang) || name,
@@ -117,7 +111,6 @@ const wall = await Promise.all(
                 {wall.map((tile, i) => (
                   <li class="info-wall__slide" data-wall-slide style={`--ar: ${tile.width / tile.height}`}>
                     <a href={tile.href} class="info-wall__tile" draggable="false">
-                      <span class="info-wall__pic">
                       <img
                         src={tile.rendered.src}
                         srcset={tile.rendered.srcSet.attribute}
@@ -129,8 +122,6 @@ const wall = await Promise.all(
                         decoding="async"
                         draggable="false"
                       />
-                      {tile.project && <span class="info-wall__project">{tile.project}</span>}
-                      </span>
                       <span class="info-wall__name">{tile.name}</span>
                     </a>
                   </li>
@@ -587,30 +578,12 @@ const wall = await Promise.all(
 
   /* THE WORKS CUE: the arrow, under the next frame's word (OUR MISSION), at the foot of
      the works frame while that frame is on screen. */
-  /* THE NAME STANDS ON THE CUE (2026-11-06, Josh: "the name should be
-     fixed above the scroll indicator"). The wall fills its frame down to a
-     line just above OUR MISSION; every slide's name sits on that line, the
-     same place whichever picture is up, and the picture with its
-     description is centred in the room above. The foot is the cue's
-     bottom, its height (~64px) and a gap. */
   .story-ch--works .story-frame {
     padding-bottom: calc(1.5rem + 15px + 82px);
 
     @media (--bp-mobile) {
       padding-bottom: calc(2.5rem + 15px + 82px);
     }
-  }
-  .story-ch--works .info-wall {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-  }
-  .story-ch--works .info-wall__stage {
-    flex: 1;
-    display: flex;
-  }
-  .story-ch--works .info-wall__slides {
-    flex: 1;
   }
   .story[data-story-on] .story-ch--works .story-cue {
     @media (--bp-desktop) {
@@ -635,6 +608,9 @@ const wall = await Promise.all(
   }
   .info-wall__slides {
     display: flex;
+    /* Align the artwork bottoms and keep the names on one baseline. */
+    align-items: flex-end;
+    justify-content: safe center;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -652,16 +628,12 @@ const wall = await Promise.all(
     scroll-snap-type: none;
     cursor: grabbing;
   }
-  /* Pictures differ in shape; each card (picture, name, project) sits in
-     the middle of the row, so a wide picture is not left standing at the
-     bottom of a portrait one's height (Josh 11-05: "weirdly aligned"). */
   .info-wall__slide {
     display: flex;
     box-sizing: border-box;
     flex: 0 0 calc(100% / 3);
     min-width: 0;
     padding-inline: clamp(10px, 1vw, 32px);
-    overflow-wrap: anywhere;
     scroll-snap-align: start;
     scroll-snap-stop: always;
   }
@@ -669,9 +641,6 @@ const wall = await Promise.all(
     .info-wall__slide {
       flex-basis: 25%;
     }
-  }
-  .info-wall__slides {
-    justify-content: safe center;
   }
   .info-wall__slide[data-wrap],
   .info-wall__arrow[hidden] {
@@ -689,15 +658,6 @@ const wall = await Promise.all(
     text-decoration: none;
     -webkit-user-drag: none;
   }
-  /* The picture and its description, centred in the room above the name. */
-  .info-wall__pic {
-    flex: 1 0 auto;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    width: 100%;
-  }
   .info-wall__tile img {
     display: block;
     /* As wide as its shape allows at --pic-h, never past the slide; the
@@ -707,18 +667,13 @@ const wall = await Promise.all(
     border-radius: var(--radius-sm);
     user-select: none;
   }
-  /* Board 03.2 had the name large, the project small under it; Josh 11-06
-     reversed it: the description right under the picture and no wider than
-     it, the name below on the cue's line. */
   .info-wall__name {
     margin-top: 10px;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: var(--color-dark);
-  }
-  .info-wall__project {
-    box-sizing: border-box;
-    max-width: min(100%, calc(var(--pic-h) * var(--ar, 0.8)));
-    margin-top: 4px;
-    color: var(--color-muted);
   }
   /* The card's arrows (communityCard.css): a stroked chevron beside each
      edge of the stage, muted until pointed at. */
