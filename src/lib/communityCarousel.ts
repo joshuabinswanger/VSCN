@@ -15,7 +15,7 @@
 // NATIVE SCROLL-SNAP SINCE 2026-10-15 (the pages view, Josh: "carousel, but
 // horizontal scroll-snap"). The track is a scroller the browser pages —
 // swipe, trackpad, shift+wheel — and this module only READS where it landed
-// (scrollLeft over the track's width) and moves it for the arrows, the
+// (scrollLeft over the slide spacing) and moves it for the arrows, the
 // chevrons, the keys and the lightbox. Embla went with it: a translated track
 // needed a click overlay above it, and an overlay above a scroller eats the
 // scroller's touch pan, so the slides are the click targets now.
@@ -83,12 +83,6 @@ document.addEventListener("astro:before-swap", destroyAllCarousels);
 
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-/** The slide the track is resting on (or nearest to). */
-function indexOf(track: HTMLElement, total: number): number {
-  const w = track.clientWidth || 1;
-  return Math.max(0, Math.min(total - 1, Math.round(track.scrollLeft / w)));
-}
-
 export function initCarousels(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>("[data-carousel]").forEach((carousel) => {
     if (carousel.dataset.ready) return;
@@ -119,6 +113,10 @@ export function initCarousels(root: ParentNode = document): void {
     const slides = Array.from(carousel.querySelectorAll<HTMLElement>("[data-carousel-slide]"));
     if (!track || slides.length < 2) return;
     const total = slides.length;
+    // Measure the whole strip so the gap and fractional column widths count.
+    const step = () => (slides[total - 1].offsetLeft - slides[0].offsetLeft) / (total - 1) || 1;
+    const clamp = (i: number) => Math.max(0, Math.min(total - 1, i));
+    const nearest = () => clamp(Math.round(track.scrollLeft / step()));
 
     const scope = carousel.closest<HTMLElement>("[data-carousel-scope]") ?? carousel;
     const dotRow = scope.querySelector<HTMLElement>("[data-carousel-dots]");
@@ -155,10 +153,10 @@ export function initCarousels(root: ParentNode = document): void {
           .replace("{total}", String(total));
       }
     };
-    reflect(indexOf(track, total));
+    reflect(nearest());
     handle.sync = () => {
       current = -1;
-      reflect(indexOf(track, total));
+      reflect(nearest());
     };
 
     // The ends WRAP, as Embla's loop did: › on the last slide shows the first.
@@ -167,13 +165,50 @@ export function initCarousels(root: ParentNode = document): void {
     const goTo = (i: number, jump = false) => {
       const target = ((i % total) + total) % total;
       track.scrollTo({
-        left: target * track.clientWidth,
+        left: target * step(),
         behavior: jump || REDUCED.matches ? "instant" : "smooth",
       });
       reflect(target);
     };
     const next = () => goTo(current + 1);
     const prev = () => goTo(current - 1);
+
+    // Let ordinary clicks reach the slide link. Once the mouse moves far
+    // enough, capture on the track so release won't open the lightbox.
+    let drag: { id: number; x: number; left: number; start: number; active: boolean } | null = null;
+    track.addEventListener("dragstart", (e) => e.preventDefault(), { signal });
+    track.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      drag = { id: e.pointerId, x: e.clientX, left: track.scrollLeft, start: nearest(), active: false };
+    }, { signal });
+    track.addEventListener("pointermove", (e) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const dx = drag.x - e.clientX;
+      if (!drag.active) {
+        if (Math.abs(dx) < 6) return;
+        track.setPointerCapture(e.pointerId);
+        track.classList.add("is-dragging");
+        drag.active = true;
+      }
+      track.scrollLeft = drag.left + dx;
+    }, { signal });
+    const finish = (e: PointerEvent) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const { x, start, active } = drag;
+      drag = null;
+      if (!active) return;
+      const dx = x - e.clientX;
+      const advance = e.type === "pointerup" && Math.abs(dx) >= Math.min(48, step() * 0.15);
+      track.classList.remove("is-dragging");
+      goTo(clamp(start + (advance ? Math.sign(dx) : 0)));
+    };
+    track.addEventListener("pointerup", finish, { signal });
+    track.addEventListener("pointercancel", finish, { signal });
+    track.addEventListener("lostpointercapture", finish, { signal });
+    track.addEventListener("pointerleave", () => {
+      if (!drag?.active) drag = null;
+    }, { signal });
+    signal.addEventListener("abort", () => track.classList.remove("is-dragging"));
 
     // THE DOTS PAGE (2026-10-23, the desktop UX review: they were inert, and
     // with the arrows hidden a mouse had no way to the other works). A press
@@ -191,7 +226,7 @@ export function initCarousels(root: ParentNode = document): void {
         ticking = true;
         requestAnimationFrame(() => {
           ticking = false;
-          reflect(indexOf(track, total));
+          reflect(nearest());
         });
       },
       { passive: true, signal },
@@ -200,8 +235,8 @@ export function initCarousels(root: ParentNode = document): void {
     // A resize moves every snap point; put the track back on its slide.
     if (typeof ResizeObserver !== "undefined") {
       const ro = new ResizeObserver(() => {
-        if (current >= 0) {
-          track.scrollTo({ left: current * track.clientWidth, behavior: "instant" });
+        if (current >= 0 && !drag?.active) {
+          track.scrollTo({ left: current * step(), behavior: "instant" });
         }
       });
       ro.observe(track);
