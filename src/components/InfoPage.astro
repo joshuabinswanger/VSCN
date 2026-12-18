@@ -762,9 +762,23 @@ const wall = await Promise.all(
     .info-wall {
       width: 100vw;
     }
+    /* Match the initial inset to the snap inset. With equal slide widths,
+       every image and name lands at the viewport center. Fade only the
+       preview, leaving the active artwork fully opaque. */
+    .info-wall__slides {
+      --slide-width: clamp(52vw, calc(var(--pic-h) + 24px), 76vw);
+      --inset: calc((100vw - var(--slide-width)) / 2);
+      scroll-padding-inline-start: var(--inset);
+      mask-image: linear-gradient(to right,
+        transparent var(--inset), black calc(var(--inset) + 10px),
+        black calc(100% - var(--inset)), transparent 100%);
+    }
+    .info-wall__slide:first-child:not(:only-child) {
+      margin-inline-start: var(--inset);
+    }
     .info-wall__slides .info-wall__slide {
       display: flex;
-      flex-basis: clamp(52%, calc(var(--pic-h) * var(--ar) + 24px), 78%);
+      flex-basis: var(--slide-width);
       padding-inline: 12px;
     }
     .info-wall__arrow {
